@@ -14,7 +14,11 @@
 /auth.json
 /node_modules
 /public/hot
-/public/storage
+/public/storage/book-covers
+/public/storage/books
+/public/storage/covers
+/public/storage/id-cards
+/public/storage/profile-photos
 /storage/*.key
 /storage/pail
 /vendor
