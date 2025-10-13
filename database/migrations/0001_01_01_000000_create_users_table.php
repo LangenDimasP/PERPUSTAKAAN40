@@ -13,11 +13,16 @@ return new class extends Migration
             $table->string('name');
             $table->string('email')->unique();
             $table->string('password');
-            $table->enum('role', ['admin', 'teacher', 'student'])->default('student');
+            $table->rememberToken();
+            $table->enum('role', ['admin', 'teacher', 'student', 'librarian']);
             $table->enum('class', ['X', 'XI', 'XII'])->nullable();
             $table->enum('major', ['RPL', 'DKV 1', 'DKV 2', 'MP', 'BR', 'AK'])->nullable();
             $table->string('nisn')->nullable();
-            $table->boolean('is_sanctioned')->default(false);
+            $table->boolean('is_sanctioned')->default(0);
+            $table->string('id_card_image')->nullable();
+            $table->boolean('is_verified')->default(0)->nullable();
+            $table->string('nim_nip')->nullable();
+            $table->string('profile_photo')->nullable();
             $table->timestamps();
         });
     }
