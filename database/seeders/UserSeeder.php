@@ -14,6 +14,7 @@ class UserSeeder extends Seeder
             'email' => 'admin@smkn40.com',
             'password' => Hash::make('password'),
             'role' => 'admin',
+            'is_verified' => 1,
         ]);
         
         User::create([
@@ -21,6 +22,7 @@ class UserSeeder extends Seeder
             'email' => 'teacher@smkn40.com',
             'password' => Hash::make('password'),
             'role' => 'teacher',
+            'is_verified' => 1,
         ]);
         
         User::create([
@@ -31,6 +33,7 @@ class UserSeeder extends Seeder
             'class' => 'XI',
             'major' => 'RPL',
             'nisn' => '1234567890',
+            'is_verified' => 1,
         ]);
 
         User::create([
@@ -39,7 +42,7 @@ class UserSeeder extends Seeder
             'password' => Hash::make('password'),
             'role' => 'librarian',
             'nim_nip' => 'LIB001',
-            'is_verified' => true,
+            'is_verified' => 1,
         ]);
     }
 }
