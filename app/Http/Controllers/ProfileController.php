@@ -55,25 +55,34 @@ class ProfileController extends Controller
     
         try {
             // Handle cropped photo
-            if ($request->has('cropped_photo')) {
+            if ($request->has('cropped_photo') && $request->cropped_photo) {
+                // Validasi format awal
+                if (!str_starts_with($request->cropped_photo, 'data:image/')) {
+                    throw new \Exception('Format cropped_photo tidak valid');
+                }
+        
                 // Delete old photo if exists
                 if ($user->profile_photo) {
                     \Storage::delete('public/' . $user->profile_photo);
                 }
-    
+        
                 // Process base64 image
                 $image_parts = explode(";base64,", $request->cropped_photo);
-                $image_type_aux = explode("image/", $image_parts[0]);
-                $image_type = $image_type_aux[1];
-                $image_base64 = base64_decode($image_parts[1]);
-    
-                // Generate filename
-                $filename = 'profile-photos/' . uniqid() . '.' . $image_type;
-                
-                // Save image
-                \Storage::disk('public')->put($filename, $image_base64);
-                
-                $data['profile_photo'] = $filename;
+                if (count($image_parts) === 2) {
+                    $image_type_aux = explode("image/", $image_parts[0]);
+                    $image_type = isset($image_type_aux[1]) ? $image_type_aux[1] : 'png';
+                    $image_base64 = base64_decode($image_parts[1]);
+        
+                    // Generate filename
+                    $filename = 'profile-photos/' . uniqid() . '.' . $image_type;
+                    
+                    // Save image
+                    \Storage::disk('public')->put($filename, $image_base64);
+                    
+                    $data['profile_photo'] = $filename;
+                } else {
+                    throw new \Exception('Format cropped_photo tidak valid');
+                }
             }
             // Handle regular photo upload if no cropped photo
             else if ($request->hasFile('profile_photo')) {

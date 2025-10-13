@@ -11,10 +11,10 @@
 
         <!-- Statistics Cards -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-blue-500">
+            <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-orange-500">
                 <div class="flex items-center">
                     <div class="flex-shrink-0">
-                        <i class="fas fa-book-open text-3xl text-blue-500"></i>
+                        <i class="fas fa-book-open text-3xl text-orange-500"></i>
                     </div>
                     <div class="ml-4">
                         <p class="text-sm text-gray-600">Menunggu Konfirmasi</p>
@@ -23,10 +23,10 @@
                 </div>
             </div>
 
-            <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-green-500">
+            <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-orange-500">
                 <div class="flex items-center">
                     <div class="flex-shrink-0">
-                        <i class="fas fa-undo text-3xl text-green-500"></i>
+                        <i class="fas fa-undo text-3xl text-orange-500"></i>
                     </div>
                     <div class="ml-4">
                         <p class="text-sm text-gray-600">Pengembalian</p>
@@ -47,10 +47,10 @@
                 </div>
             </div>
 
-            <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-red-500">
+            <div class="bg-white rounded-xl shadow-lg p-6 border-l-4 border-orange-500">
                 <div class="flex items-center">
                     <div class="flex-shrink-0">
-                        <i class="fas fa-exclamation-triangle text-3xl text-red-500"></i>
+                        <i class="fas fa-exclamation-triangle text-3xl text-orange-500"></i>
                     </div>
                     <div class="ml-4">
                         <p class="text-sm text-gray-600">Terlambat</p>
@@ -63,8 +63,13 @@
         <!-- Tab Navigation -->
         <div class="flex justify-center mb-8">
             <div class="bg-white rounded-xl shadow-lg p-2 inline-flex space-x-2">
+                <button onclick="switchTab('guest')" id="tab-guest"
+    class="tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 text-gray-600 hover:text-orange-600 hover:bg-orange-50">
+    <i class="fas fa-user-friends mr-2"></i>
+    Peminjaman Tamu ({{ \App\Models\GuestBorrowing::where('status', 'borrowed')->count() }})
+</button>
                 <button onclick="switchTab('borrowings')" id="tab-borrowings" 
-                    class="tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg">
+                    class="tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 text-gray-600 hover:text-orange-600 hover:bg-orange-50">
                     <i class="fas fa-book-open mr-2"></i>
                     Konfirmasi Peminjaman ({{ $pendingBorrowings }})
                 </button>
@@ -89,19 +94,24 @@
         <!-- Content Sections -->
         
         <!-- Konfirmasi Peminjaman -->
-        <div id="borrowings-section" class="tab-content bg-white rounded-2xl shadow-xl overflow-hidden mb-8">
-            <div class="bg-gradient-to-r from-blue-500 to-blue-600 p-6">
+        <div id="borrowings-section" class="tab-content bg-white rounded-2xl shadow-xl overflow-hidden mb-8 hidden">
+            <div class="bg-gradient-to-r from-orange-500 to-orange-600 p-6">
                 <h2 class="text-2xl font-bold text-white flex items-center">
                     <i class="fas fa-book-open mr-3"></i>
                     Konfirmasi Peminjaman
                 </h2>
-                <p class="text-blue-100 mt-2">Setujui atau tolak permintaan peminjaman buku</p>
+                <p class="text-orange-100 mt-2">Setujui atau tolak permintaan peminjaman buku</p>
             </div>
             <div class="p-6">
+                <form method="GET" action="{{ route('librarian.dashboard') }}" class="mb-4 flex justify-end">
+                    <input type="hidden" name="tab" value="borrowings">
+                    <input type="text" name="borrowing_id" id="search-borrowing-id" value="{{ request('borrowing_id') }}" placeholder="Cari ID Transaksi..." class="px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    <button type="submit" class="ml-2 px-4 py-2 bg-orange-500 text-white rounded-lg">Cari</button>
+                </form>
                 @if($borrowings->isEmpty())
                     <div class="text-center py-12">
-                        <div class="w-24 h-24 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <i class="fas fa-book-open text-blue-400 text-3xl"></i>
+                        <div class="w-24 h-24 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-book-open text-orange-400 text-3xl"></i>
                         </div>
                         <h3 class="text-xl font-semibold text-gray-700 mb-2">Tidak Ada Peminjaman Menunggu</h3>
                         <p class="text-gray-500">Semua permintaan peminjaman sudah diproses</p>
@@ -109,24 +119,25 @@
                 @else
                     <div class="grid grid-cols-1 gap-4">
                         @foreach($borrowings as $borrowing)
-                        <div class="border border-blue-200 rounded-xl p-6 hover:shadow-lg transition-all duration-300">
+                        <div class="border border-orange-200 rounded-xl p-6 hover:shadow-lg transition-all duration-300">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center space-x-4">
-                                    <div class="flex-shrink-0 w-16 h-20 bg-gradient-to-br from-blue-100 to-blue-200 rounded-lg overflow-hidden">
+                                    <div class="flex-shrink-0 w-16 h-20 bg-gradient-to-br from-orange-100 to-orange-200 rounded-lg overflow-hidden">
                                         @if($borrowing->book && $borrowing->book->cover_image)
                                             <img src="{{ asset('storage/' . $borrowing->book->cover_image) }}" 
                                                 alt="{{ $borrowing->book->title }}" class="object-cover w-full h-full">
                                         @else
                                             <div class="w-full h-full flex items-center justify-center">
-                                                <i class="fas fa-book text-blue-400 text-lg"></i>
+                                                <i class="fas fa-book text-orange-400 text-lg"></i>
                                             </div>
                                         @endif
                                     </div>
                                     <div>
                                         <h3 class="font-bold text-gray-800 mb-1">{{ $borrowing->book->title ?? '-' }}</h3>
                                         <p class="text-sm text-gray-600">{{ $borrowing->book->author ?? '-' }}</p>
-                                        <p class="text-sm text-blue-600 font-medium">{{ $borrowing->user->name ?? '-' }}</p>
+                                        <p class="text-sm text-orange-600 font-medium">{{ $borrowing->user->name ?? '-' }}</p>
                                         <p class="text-xs text-gray-500">{{ $borrowing->created_at->format('d-m-Y H:i') }}</p>
+                                        <p class="text-xs text-gray-500">ID Transaksi: {{ $borrowing->id }}</p> <!-- Tambahkan di sini -->
                                     </div>
                                 </div>
                                 <div class="flex space-x-2">
@@ -149,21 +160,116 @@
                 @endif
             </div>
         </div>
+        
+        <!-- Peminjaman Tamu -->
+        <div id="guest-section" class="tab-content bg-white rounded-2xl shadow-xl overflow-hidden mb-8">
+            <div class="bg-orange-500 p-6">
+                <h2 class="text-2xl font-bold text-white flex items-center">
+                    <i class="fas fa-user-friends mr-3"></i>
+                    Peminjaman Tamu
+                </h2>
+                <p class="text-orange-100 mt-2">Kelola peminjaman untuk pengunjung tanpa akun</p>
+            </div>
+            <div class="p-6">
+                <div class="mb-4">
+                    <a href="{{ route('librarian.guest-borrowings.create') }}" 
+                       class="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors">
+                        <i class="fas fa-plus mr-2"></i>
+                        Tambah Peminjaman Tamu
+                    </a>
+                </div>
+                
+                @if($guestBorrowings->isEmpty())
+                    <div class="text-center py-12">
+                        <div class="w-24 h-24 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-user-friends text-orange-400 text-3xl"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold text-gray-700 mb-2">Tidak Ada Peminjaman Tamu</h3>
+                        <p class="text-gray-500">Semua peminjaman tamu sudah dikembalikan</p>
+                    </div>
+                @else
+                    <div class="grid grid-cols-1 gap-4">
+                        @foreach($guestBorrowings as $borrowing)
+                        <div class="border border-orange-200 rounded-xl p-6 hover:shadow-lg transition-all duration-300">
+                            <div class="flex items-start justify-between">
+                                <div class="flex items-start space-x-4">
+                                    <div class="flex-shrink-0">
+                                        @if($borrowing->books->count() == 1)
+                                            <div class="w-16 h-20 bg-gradient-to-br from-orange-100 to-orange-200 rounded-lg overflow-hidden flex items-center justify-center">
+                                                @if($borrowing->books->first()->cover_image)
+                                                    <img src="{{ asset('storage/' . $borrowing->books->first()->cover_image) }}" 
+                                                        alt="{{ $borrowing->books->first()->title }}" class="object-cover w-full h-full">
+                                                @else
+                                                    <i class="fas fa-book text-orange-400 text-lg"></i>
+                                                @endif
+                                            </div>
+                                        @else
+                                            <div class="flex space-x-1">
+                                                @foreach($borrowing->books->take(2) as $book)
+                                                    <div class="w-8 h-10 bg-gradient-to-br from-orange-100 to-orange-200 rounded overflow-hidden flex items-center justify-center">
+                                                        @if($book->cover_image)
+                                                            <img src="{{ asset('storage/' . $book->cover_image) }}" 
+                                                                alt="{{ $book->title }}" class="object-cover w-full h-full">
+                                                        @else
+                                                            <i class="fas fa-book text-orange-400 text-xs"></i>
+                                                        @endif
+                                                    </div>
+                                                @endforeach
+                                                @if($borrowing->books->count() > 2)
+                                                    <div class="w-8 h-10 bg-orange-200 rounded flex items-center justify-center text-xs text-orange-800 font-bold">
+                                                        +{{ $borrowing->books->count() - 2 }}
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        @endif
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-gray-800 mb-1">{{ $borrowing->name }}</h3>
+                                        <p class="text-sm text-gray-600">{{ $borrowing->phone }}</p>
+                                        <div class="text-sm text-orange-600 font-medium">
+                                            @foreach($borrowing->books as $book)
+                                                <div>{{ $book->title }} oleh {{ $book->author }}</div>
+                                            @endforeach
+                                        </div>
+                                        <p class="text-xs text-gray-500">Sisa waktu: {{ floor($borrowing->remaining_days) }} hari</p>
+                                    </div>
+                                </div>
+                                <div class="flex space-x-2">
+                                    <form method="POST" action="{{ route('librarian.guest-borrowings.return', $borrowing->id) }}" class="inline">
+                                        @csrf
+                                        <button type="submit" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-all duration-200">
+                                            <i class="fas fa-check mr-1"></i>
+                                            Kembalikan
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
 
         <!-- Pengembalian -->
         <div id="returns-section" class="tab-content bg-white rounded-2xl shadow-xl overflow-hidden mb-8 hidden">
-            <div class="bg-gradient-to-r from-green-500 to-green-600 p-6">
+            <div class="bg-orange-500 p-6">
                 <h2 class="text-2xl font-bold text-white flex items-center">
                     <i class="fas fa-undo mr-3"></i>
                     Konfirmasi Pengembalian
                 </h2>
-                <p class="text-green-100 mt-2">Proses pengembalian buku yang dipinjam</p>
+                <p class="text-orange-100 mt-2">Proses pengembalian buku yang dipinjam</p>
             </div>
             <div class="p-6">
+                                <form method="GET" action="{{ route('librarian.dashboard') }}" class="mb-4 flex justify-end">
+                                    <input type="hidden" name="tab" value="returns">
+                    <input type="text" name="return_id" id="search-return-id" value="{{ request('return_id') }}" placeholder="Cari ID Transaksi..." class="px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    <button type="submit" class="ml-2 px-4 py-2 bg-orange-500 text-white rounded-lg">Cari</button>
+                </form>
                 @if($returns->isEmpty())
                     <div class="text-center py-12">
-                        <div class="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <i class="fas fa-undo text-green-400 text-3xl"></i>
+                        <div class="w-24 h-24 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-undo text-orange-400 text-3xl"></i>
                         </div>
                         <h3 class="text-xl font-semibold text-gray-700 mb-2">Tidak Ada Pengembalian</h3>
                         <p class="text-gray-500">Semua buku sudah dikembalikan</p>
@@ -171,25 +277,26 @@
                 @else
                     <div class="grid grid-cols-1 gap-4">
                         @foreach($returns as $return)
-                        <div class="border border-green-200 rounded-xl p-6 hover:shadow-lg transition-all duration-300">
+                        <div class="border border-orange-200 rounded-xl p-6 hover:shadow-lg transition-all duration-300">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center space-x-4">
-                                    <div class="flex-shrink-0 w-16 h-20 bg-gradient-to-br from-green-100 to-green-200 rounded-lg overflow-hidden">
+                                    <div class="flex-shrink-0 w-16 h-20 bg-gradient-to-br from-orange-100 to-orange-200 rounded-lg overflow-hidden">
                                         @if($return->book && $return->book->cover_image)
                                             <img src="{{ asset('storage/' . $return->book->cover_image) }}" 
                                                 alt="{{ $return->book->title }}" class="object-cover w-full h-full">
                                         @else
                                             <div class="w-full h-full flex items-center justify-center">
-                                                <i class="fas fa-book text-green-400 text-lg"></i>
+                                                <i class="fas fa-book text-orange-400 text-lg"></i>
                                             </div>
                                         @endif
                                     </div>
                                     <div>
                                         <h3 class="font-bold text-gray-800 mb-1">{{ $return->book->title ?? '-' }}</h3>
                                         <p class="text-sm text-gray-600">{{ $return->book->author ?? '-' }}</p>
-                                        <p class="text-sm text-green-600 font-medium">{{ $return->user->name ?? '-' }}</p>
+                                        <p class="text-sm text-orange-600 font-medium">{{ $return->user->name ?? '-' }}</p>
                                         <p class="text-xs text-gray-500">Dipinjam: {{ $return->borrowed_at ? \Carbon\Carbon::parse($return->borrowed_at)->format('d-m-Y') : '-' }}</p>
                                         <p class="text-xs text-gray-500">Jatuh tempo: {{ $return->due_date ? \Carbon\Carbon::parse($return->due_date)->format('d-m-Y') : '-' }}</p>
+                                        <p class="text-xs text-gray-500">ID Transaksi: {{ $return->id }}</p>
                                     </div>
                                 </div>
                                 <div class="flex space-x-2">
@@ -211,7 +318,7 @@
 
         <!-- Perpanjangan -->
         <div id="extensions-section" class="tab-content bg-white rounded-2xl shadow-xl overflow-hidden mb-8 hidden">
-            <div class="bg-gradient-to-r from-orange-500 to-orange-600 p-6">
+            <div class="bg-orange-500 p-6">
                 <h2 class="text-2xl font-bold text-white flex items-center">
                     <i class="fas fa-clock mr-3"></i>
                     Permintaan Perpanjangan
@@ -219,6 +326,11 @@
                 <p class="text-orange-100 mt-2">Setujui atau tolak perpanjangan masa pinjam</p>
             </div>
             <div class="p-6">
+                                <form method="GET" action="{{ route('librarian.dashboard') }}" class="mb-4 flex justify-end">
+                                    <input type="hidden" name="tab" value="extensions">
+                    <input type="text" name="extension_id" id="search-extension-id" value="{{ request('extension_id') }}" placeholder="Cari ID Transaksi..." class="px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    <button type="submit" class="ml-2 px-4 py-2 bg-orange-500 text-white rounded-lg">Cari</button>
+                </form>
                 @if($extensions->isEmpty())
                     <div class="text-center py-12">
                         <div class="w-24 h-24 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -251,6 +363,7 @@
                                         @if($extension->reason)
                                             <p class="text-xs text-gray-600 mt-1">Alasan: {{ $extension->reason }}</p>
                                         @endif
+                                        <p class="text-xs text-gray-500">ID Transaksi: {{ $extension->borrowing->id }}</p>
                                     </div>
                                 </div>
                                 <div class="flex space-x-2">
@@ -279,18 +392,18 @@
 
         <!-- Keterlambatan & Sanksi -->
         <div id="overdue-section" class="tab-content bg-white rounded-2xl shadow-xl overflow-hidden mb-8 hidden">
-            <div class="bg-gradient-to-r from-red-500 to-red-600 p-6">
+            <div class="bg-orange-500 p-6">
                 <h2 class="text-2xl font-bold text-white flex items-center">
                     <i class="fas fa-exclamation-triangle mr-3"></i>
                     Buku Terlambat & Sanksi
                 </h2>
-                <p class="text-red-100 mt-2">Kelola keterlambatan dan berikan sanksi</p>
+                <p class="text-orange-100 mt-2">Kelola keterlambatan dan berikan sanksi</p>
             </div>
             <div class="p-6">
                 @if($overdueBorrowings->isEmpty())
                     <div class="text-center py-12">
-                        <div class="w-24 h-24 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <i class="fas fa-check-circle text-red-400 text-3xl"></i>
+                        <div class="w-24 h-24 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-check-circle text-orange-400 text-3xl"></i>
                         </div>
                         <h3 class="text-xl font-semibold text-gray-700 mb-2">Tidak Ada Keterlambatan</h3>
                         <p class="text-gray-500">Semua buku dikembalikan tepat waktu</p>
@@ -301,25 +414,25 @@
                         @php
                             $daysOverdue = \Carbon\Carbon::now()->diffInDays(\Carbon\Carbon::parse($overdue->due_date));
                         @endphp
-                        <div class="border border-red-200 rounded-xl p-6 hover:shadow-lg transition-all duration-300">
+                        <div class="border border-orange-200 rounded-xl p-6 hover:shadow-lg transition-all duration-300">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center space-x-4">
-                                    <div class="flex-shrink-0 w-16 h-20 bg-gradient-to-br from-red-100 to-red-200 rounded-lg overflow-hidden">
+                                    <div class="flex-shrink-0 w-16 h-20 bg-gradient-to-br from-orange-100 to-orange-200 rounded-lg overflow-hidden">
                                         @if($overdue->book && $overdue->book->cover_image)
                                             <img src="{{ asset('storage/' . $overdue->book->cover_image) }}" 
                                                 alt="{{ $overdue->book->title }}" class="object-cover w-full h-full">
                                         @else
                                             <div class="w-full h-full flex items-center justify-center">
-                                                <i class="fas fa-book text-red-400 text-lg"></i>
+                                                <i class="fas fa-book text-orange-400 text-lg"></i>
                                             </div>
                                         @endif
                                     </div>
                                     <div>
                                         <h3 class="font-bold text-gray-800 mb-1">{{ $overdue->book->title ?? '-' }}</h3>
                                         <p class="text-sm text-gray-600">{{ $overdue->book->author ?? '-' }}</p>
-                                        <p class="text-sm text-red-600 font-medium">{{ $overdue->user->name ?? '-' }}</p>
+                                        <p class="text-sm text-orange-600 font-medium">{{ $overdue->user->name ?? '-' }}</p>
                                         <p class="text-xs text-gray-500">Jatuh tempo: {{ $overdue->due_date ? \Carbon\Carbon::parse($overdue->due_date)->format('d-m-Y') : '-' }}</p>
-                                        <p class="text-xs text-red-600 font-medium">Telat {{ $daysOverdue }} hari</p>
+                                        <p class="text-xs text-orange-600 font-medium">Telat {{ $daysOverdue }} hari</p>
                                     </div>
                                 </div>
                                 <div class="flex space-x-2">
@@ -407,10 +520,15 @@
     </div>
 </div>
 
-<!-- Add Font Awesome for icons -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
 
 <script>
+    document.addEventListener('DOMContentLoaded', function() {
+    // Ambil parameter tab dari URL
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab') || 'guest';
+    switchTab(tab);
+});
 function switchTab(tabName) {
     // Hide all sections
     const sections = document.querySelectorAll('.tab-content');
@@ -428,17 +546,20 @@ function switchTab(tabName) {
     // Style active tab based on type
     const activeTab = document.getElementById('tab-' + tabName);
     switch(tabName) {
+        case 'guest':
+            activeTab.className = 'tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 bg-orange-500 text-white shadow-lg';
+            break;
         case 'borrowings':
-            activeTab.className = 'tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 bg-gradient-to-r from-blue-500 to-blue-600 text-white shadow-lg';
+            activeTab.className = 'tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 bg-orange-500 text-white shadow-lg';
             break;
         case 'returns':
-            activeTab.className = 'tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 bg-gradient-to-r from-green-500 to-green-600 text-white shadow-lg';
+            activeTab.className = 'tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 bg-orange-500 text-white shadow-lg';
             break;
         case 'extensions':
-            activeTab.className = 'tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg';
+            activeTab.className = 'tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 bg-orange-500 text-white shadow-lg';
             break;
         case 'overdue':
-            activeTab.className = 'tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 bg-gradient-to-r from-red-500 to-red-600 text-white shadow-lg';
+            activeTab.className = 'tab-btn px-6 py-3 rounded-lg font-medium transition-all duration-300 bg-orange-500 text-white shadow-lg';
             break;
     }
 }
@@ -454,6 +575,20 @@ function closeSanctionModal() {
     document.getElementById('sanctionModal').classList.add('hidden');
     document.getElementById('sanctionForm').reset();
     document.getElementById('fineAmount').classList.add('hidden');
+}
+function filterBorrowingsById() {
+    const input = document.getElementById('search-borrowing-id');
+    const filter = input.value.trim();
+    const cards = document.querySelectorAll('#borrowings-section .border.border-orange-200');
+
+    cards.forEach(card => {
+        const idText = card.querySelector('p.text-xs.text-gray-500')?.textContent || '';
+        if (idText.includes(filter) || filter === '') {
+            card.style.display = '';
+        } else {
+            card.style.display = 'none';
+        }
+    });
 }
 
 // Show/hide fine amount field

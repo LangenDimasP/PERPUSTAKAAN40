@@ -101,17 +101,17 @@
             <div class="mb-4">
                 <label class="block text-sm font-medium">Nama</label>
                 <input type="text" name="name" value="{{ old('name', $user->name) }}" class="p-2 border rounded w-full"
-                    required {{ $locked ? 'readonly' : '' }}>
+                    required {{ ($user->role === 'student' && $locked) ? 'readonly' : '' }}>
                 @error('name')
                     <div class="text-red-500 text-xs mt-1">{{ $message }}</div>
                 @enderror
             </div>
-
+            
             <!-- Email -->
             <div class="mb-4">
                 <label class="block text-sm font-medium">Email</label>
                 <input type="email" name="email" value="{{ old('email', $user->email) }}" class="p-2 border rounded w-full"
-                    required {{ $locked ? 'readonly' : '' }}>
+                    required {{ ($user->role === 'student' && $locked) ? 'readonly' : '' }}>
                 @error('email')
                     <div class="text-red-500 text-xs mt-1">{{ $message }}</div>
                 @enderror

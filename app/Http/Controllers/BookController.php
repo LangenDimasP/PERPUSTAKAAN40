@@ -9,6 +9,7 @@ use App\Models\Notification;
 use App\Models\Queue;
 use App\Models\Category;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 
 class BookController extends Controller
@@ -186,16 +187,18 @@ class BookController extends Controller
         }
 
         // Check if user has any active borrowing for this book
-        $activeBorrowing = Borrowing::where('user_id', $user->id)
-            ->where('book_id', $book->id)
-            ->whereIn('status', ['booked', 'borrowed'])
-            ->first();
-
-        if ($activeBorrowing) {
-            if ($activeBorrowing->status === 'booked') {
-                return redirect()->back()->with('error', 'Anda sudah memesan buku ini dan menunggu konfirmasi.');
-            } else {
-                return redirect()->back()->with('error', 'Anda sedang meminjam buku ini. Harap kembalikan terlebih dahulu.');
+        if ($user->role === 'student') {
+            $activeBorrowing = Borrowing::where('user_id', $user->id)
+                ->where('book_id', $book->id)
+                ->whereIn('status', ['booked', 'borrowed'])
+                ->first();
+        
+            if ($activeBorrowing) {
+                if ($activeBorrowing->status === 'booked') {
+                    return redirect()->back()->with('error', 'Anda sudah memesan buku ini dan menunggu konfirmasi.');
+                } else {
+                    return redirect()->back()->with('error', 'Anda sedang meminjam buku ini. Harap kembalikan terlebih dahulu.');
+                }
             }
         }
 
@@ -204,40 +207,33 @@ class BookController extends Controller
             return redirect()->back()->with('error', 'Maaf, stok buku sedang habis.');
         }
 
-        // Logika untuk guru
         if ($user->role === 'teacher') {
             $request->validate([
-                'booking_time' => 'required|date_format:H:i',
                 'quantity' => 'required|integer|min:1|max:' . $book->available_copies,
             ]);
-
+        
             $quantity = $request->quantity;
-
-            // Gabungkan tanggal hari ini dengan jam booking yang dipilih
-            $bookingDateTime = now()->format('Y-m-d') . ' ' . $request->booking_time . ':00';
-
-            // Buat peminjaman dengan booking_time
+        
             $borrowing = Borrowing::create([
                 'user_id' => $user->id,
                 'book_id' => $book->id,
                 'status' => 'booked',
                 'booked_at' => now(),
-                'booking_time' => $bookingDateTime,
+                'booking_time' => now(),
                 'quantity' => $quantity,
             ]);
-
-            // Kurangi stok buku
+        
             $book->decrement('available_copies', $quantity);
-
-            // Buat notifikasi
+        
             Notification::create([
                 'user_id' => $user->id,
                 'type' => 'booking_request',
-                'message' => "Permintaan peminjaman buku '{$book->title}' ($quantity buku, jam {$request->booking_time}) telah dibuat. Menunggu konfirmasi admin.",
+                'message' => "Permintaan peminjaman buku '{$book->title}' ($quantity buku) telah dibuat. Menunggu konfirmasi admin.",
                 'is_read' => false,
             ]);
-
-            return redirect()->back()->with('success', 'Buku berhasil dipesan. Menunggu konfirmasi admin.');
+        
+            // Redirect ke halaman history (riwayat peminjaman) untuk teacher
+            return redirect()->route('user.history')->with('success', 'Buku berhasil dipesan. Menunggu konfirmasi admin.');
         }
 
         // Logika untuk siswa (default: 1 buku)
@@ -343,9 +339,8 @@ class BookController extends Controller
 
     public function apiShow(Book $book)
     {
-
         $average_rating = $book->reviews()->avg('rating');
-
+    
         return response()->json([
             'id' => $book->id,
             'title' => $book->title,
@@ -354,10 +349,13 @@ class BookController extends Controller
             'publication_year' => $book->publication_year,
             'isbn' => $book->isbn,
             'synopsis' => $book->synopsis,
-            'cover_image' => $book->cover_image,
+            'cover_image' => $book->cover_image
+                ? asset('storage/' . $book->cover_image)
+                : asset('images/default-cover.png'),
             'category' => $book->category,
             'average_rating' => $average_rating ? round($average_rating, 1) : null,
-            'cover_url' => $book->cover_image ? asset('storage/' . $book->cover_image) : null
+            'available_copies' => $book->available_copies,
+            'rating_count' => $book->reviews()->count(),
         ]);
     }
 
@@ -398,4 +396,151 @@ class BookController extends Controller
 
         return view('books.category-books', compact('books', 'category'));
     }
+        public function apiIndex(Request $request): JsonResponse
+    {
+        $query = Book::with(['category', 'reviews.user', 'borrowings']);
+
+        // Apply search filter if exists
+        if ($request->filled('q')) {
+            $q = $request->q;
+            $query->where(function ($sub) use ($q) {
+                $sub->where('title', 'like', "%$q%")
+                    ->orWhere('author', 'like', "%$q%")
+                    ->orWhere('synopsis', 'like', "%$q%")
+                    ->orWhere('publisher', 'like', "%$q%")
+                    ->orWhere('isbn', 'like', "%$q%");
+            });
+        }
+
+        // Apply category filter
+        if ($request->filled('category')) {
+            $query->where('category', $request->category);
+        }
+
+        // Apply availability filter
+        if ($request->filled('availability')) {
+            switch ($request->availability) {
+                case 'available':
+                    $query->where('available_copies', '>', 0);
+                    break;
+                case 'unavailable':
+                    $query->where('available_copies', 0);
+                    break;
+            }
+        }
+
+        // Apply publication year filter
+        if ($request->filled('year')) {
+            $query->where('publication_year', $request->year);
+        }
+
+        // Apply sort
+        switch ($request->sort) {
+            case 'rating':
+                $query->withAvg('reviews', 'rating')
+                    ->orderByDesc('reviews_avg_rating');
+                break;
+            case 'newest':
+                $query->orderBy('publication_year', 'desc');
+                break;
+            case 'most_borrowed':
+                $query->withCount([
+                    'borrowings' => function ($q) {
+                        $q->where('borrowed_at', '>=', now()->subMonth());
+                    }
+                ])
+                    ->orderByDesc('borrowings_count');
+                break;
+            case 'title_asc':
+                $query->orderBy('title', 'asc');
+                break;
+            case 'title_desc':
+                $query->orderBy('title', 'desc');
+                break;
+            default:
+                $query->orderBy('created_at', 'desc');
+        }
+
+        // Get books with pagination
+        $books = $query->paginate(12)->withQueryString();
+
+        // Calculate additional data for each book (sama seperti di index)
+        $books->each(function ($book) {
+            $book->average_rating = $book->reviews->avg('rating') ?? 0;
+            $book->monthly_borrows = $book->borrowings
+                ->where('borrowed_at', '>=', now()->subMonth())
+                ->count();
+            $book->review_count = $book->reviews->count();
+            $book->queue_count = $book->queues()
+                ->where('status', 'waiting')
+                ->count();
+        });
+
+        // Return JSON response untuk AJAX
+        return response()->json([
+            'books' => $books->items(), // Array objek buku
+            'pagination' => $books->links()->toHtml(), // HTML pagination (opsional, jika JavaScript butuh)
+            'current_page' => $books->currentPage(),
+            'last_page' => $books->lastPage(),
+            'total' => $books->total(),
+        ]);
+    }
+
+    public function suggest(Request $request)
+    {
+        $q = $request->input('q');
+        if (!$q) return response()->json([]);
+    
+        // Cari berdasarkan judul, penulis, atau penerbit
+        $query = Book::where(function ($query) use ($q) {
+            $query->where('title', 'like', "%{$q}%")
+                  ->orWhere('author', 'like', "%{$q}%")
+                  ->orWhere('publisher', 'like', "%{$q}%")
+                  ->orWhere('synopsis', 'like', "%{$q}%")
+                  ->orWhere('isbn', 'like', "%{$q}%");
+        });
+    
+        $total = $query->count(); // Total hasil pencarian (semua)
+    
+        $books = $query->limit(5)
+            ->get(['id', 'title', 'author', 'publisher', 'cover_image']);
+    
+        $result = $books->map(function($book) {
+            $average_rating = $book->reviews()->avg('rating') ?? 0;
+            return [
+                'id' => $book->id,
+                'title' => $book->title,
+                'author' => $book->author,
+                'publisher' => $book->publisher,
+                'cover' => $book->cover_image ? asset('storage/' . $book->cover_image) : asset('images/default-cover.png'),
+                'rating' => round($average_rating, 1),
+            ];
+        });
+    
+        return response()->json([
+            'books' => $result,
+            'total' => $total,
+        ]);
+    }
+    public function getByIsbn($isbn)
+    {
+        // Bersihkan ISBN dari karakter non-alphanumeric (termasuk dash)
+        $cleanIsbn = preg_replace('/[^0-9Xx]/', '', $isbn);
+    
+        // Cari buku dengan ISBN yang sudah dibersihkan
+        $book = Book::whereRaw("REPLACE(REPLACE(isbn, '-', ''), ' ', '') = ?", [$cleanIsbn])->first();
+    
+        if ($book) {
+            return response()->json([
+                'success' => true,
+                'book' => $book
+            ]);
+        } else {
+            return response()->json([
+                'success' => false,
+                'message' => 'Buku tidak ditemukan'
+            ]);
+        }
+    }
+
 }

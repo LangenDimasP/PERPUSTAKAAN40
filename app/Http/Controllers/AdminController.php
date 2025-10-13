@@ -10,38 +10,39 @@ use App\Models\Queue;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Mail; // Tambahkan ini
-use App\Mail\RegistrationApproved;   // Tambahkan ini
-use Illuminate\Support\Facades\Log;   // Tambahkan ini
+use Illuminate\Support\Facades\Mail; 
+use App\Mail\RegistrationApproved;   
+use Illuminate\Support\Facades\Log;   
 
 class AdminController extends Controller
 {
-    public function dashboard()
-{
-    if (!Auth::user()->isAdmin()) {
-        return redirect()->route('home')->with('error', 'Akses tidak diizinkan.');
+        public function dashboard()
+    {
+        if (!Auth::user()->isAdmin()) {
+            return redirect()->route('home')->with('error', 'Akses tidak diizinkan.');
+        }
+
+        $totalBooks = Book::count();
+        $activeBorrowings = Borrowing::where('status', 'borrowed')->count();
+        $overdueBooks = Borrowing::where('status', 'borrowed')
+            ->where('due_date', '<', now())
+            ->with('book', 'user')
+            ->get();
+            
+        // Ubah query ini untuk mencakup peminjaman dari keranjang
+        $pendingBorrowings = Borrowing::whereIn('status', ['booked', 'checkout']) // tambahkan status checkout atau status lain yang relevan
+            ->with('book', 'user')
+            ->get();
+            
+        $pendingExtensions = Extension::where('status', 'pending')
+            ->with('borrowing.book', 'borrowing.user')
+            ->get();
+
+        // Tambahkan query untuk semua user
+        $users = User::all();
+        
+        return view('admin.dashboard', compact('totalBooks', 'activeBorrowings', 'overdueBooks', 'pendingBorrowings', 'pendingExtensions', 'users'));
     }
-
-    $totalBooks = Book::count();
-    $activeBorrowings = Borrowing::where('status', 'borrowed')->count();
-    $overdueBooks = Borrowing::where('status', 'borrowed')
-        ->where('due_date', '<', now())
-        ->with('book', 'user')
-        ->get();
-        
-    // Ubah query ini untuk mencakup peminjaman dari keranjang
-    $pendingBorrowings = Borrowing::whereIn('status', ['booked', 'checkout']) // tambahkan status checkout atau status lain yang relevan
-        ->with('book', 'user')
-        ->get();
-        
-    $pendingExtensions = Extension::where('status', 'pending')
-        ->with('borrowing.book', 'borrowing.user')
-        ->get();
-
-    // kode lainnya tetap sama...
-    
-    return view('admin.dashboard', compact('totalBooks', 'activeBorrowings', 'overdueBooks', 'pendingBorrowings', 'pendingExtensions'));
-}
 
     public function confirmBorrowing(Request $request, Borrowing $borrowing)
     {
@@ -248,6 +249,31 @@ public function rejectExtension(Extension $extension)
 
     return redirect()->back()->with('success', 'Perpanjangan ditolak.');
 }
+
+public function verification()
+{
+    $unverifiedUsers = User::where('status', 'pending')->get();
+    $verifiedUsers = User::where('status', 'active')->get(); // atau semua users kecuali admin jika perlu
+
+    return view('admin.users.verification', compact('unverifiedUsers', 'verifiedUsers'));
+}
+
+public function deleteUser(User $user)
+{
+    if (!Auth::user()->isAdmin()) {
+        return redirect()->back()->with('error', 'Akses tidak diizinkan.');
+    }
+
+    // Pastikan tidak menghapus admin sendiri atau admin lain
+    if ($user->role === 'admin') {
+        return redirect()->back()->with('error', 'Tidak dapat menghapus admin.');
+    }
+
+    $user->delete();
+
+    return redirect()->back()->with('success', 'Pengguna berhasil dihapus.');
+}
+
 
     public function returns()
     {

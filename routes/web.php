@@ -31,6 +31,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/wishlists/{book}', [WishlistController::class, 'toggle'])->name('wishlists.toggle');
 });
 
+Route::view('/wishlist-guest', 'wishlists.wishlist-guest')->name('wishlist.guest');
+
 Auth::routes();
 
 Route::get('/register/success', function () {
@@ -38,10 +40,8 @@ Route::get('/register/success', function () {
 })->name('register.success');
 Route::post('/chatbot', [ChatbotController::class, 'chat'])->name('chatbot.chat')->middleware('auth');
 Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('user.dashboard');
+Route::get('/books/suggest', [App\Http\Controllers\BookController::class, 'suggest'])->name('books.suggest');
 Route::get('/books', [BookController::class, 'index'])->name('books.index');
-Route::get('/books/{book}', function (Book $book) {
-    return response()->json($book);
-});
 Route::post('/extensions', [ExtensionController::class, 'store'])->name('extensions.store')->middleware('auth');
 Route::get('/notifications', [NotificationController::class, 'get'])->name('notifications.get')->middleware('auth');
 Route::post('/notifications/mark-as-read', [NotificationController::class, 'markAsRead'])->name('notifications.markAsRead')->middleware('auth');
@@ -66,11 +66,21 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/cart/add/{book}', [CartController::class, 'store'])->name('cart.add');
     Route::delete('/cart/{cart}', [CartController::class, 'destroy'])->name('cart.remove');
     Route::post('/cart/checkout', [CartController::class, 'checkout'])->name('cart.checkout');
+    Route::patch('/cart/{cart}', [CartController::class, 'update'])->name('cart.update');
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/admin/extensions/{extension}/approve', [AdminController::class, 'approveExtension'])->name('admin.approveExtension');
     Route::post('/admin/extensions/{extension}/reject', [AdminController::class, 'rejectExtension'])->name('admin.rejectExtension');
+});
+
+Route::middleware(['auth', 'librarian'])->group(function () {
+    Route::get('/librarian/guest-borrowings', [LibrarianController::class, 'guestBorrowings'])->name('librarian.guest-borrowings.index');
+    Route::get('/librarian/guest-borrowings/create', [LibrarianController::class, 'createGuestBorrowing'])->name('librarian.guest-borrowings.create');
+    Route::post('/librarian/guest-borrowings', [LibrarianController::class, 'storeGuestBorrowing'])->name('librarian.guest-borrowings.store');
+    Route::post('/librarian/guest-borrowings/{id}/return', [LibrarianController::class, 'returnGuestBorrowing'])->name('librarian.guest-borrowings.return');
+    Route::get('/librarian/guest-borrowings/{id}/print', [LibrarianController::class, 'printGuestBorrowing'])
+    ->name('librarian.guest-borrowings.print');
 });
 Route::middleware(['auth', 'role:librarian'])->prefix('librarian')->name('librarian.')->group(function () {
     Route::get('/dashboard', [LibrarianController::class, 'dashboard'])->name('dashboard');
@@ -107,6 +117,7 @@ Route::get('/admin/dashboard', [AdminController::class, 'dashboard'])->name('adm
 Route::post('/admin/borrowings/{borrowing}/confirm', [AdminController::class, 'confirmBorrowing'])->name('admin.confirmBorrowing')->middleware('auth');
 Route::post('/admin/borrowings/{borrowing}/return', [AdminController::class, 'returnBook'])->name('admin.returnBook')->middleware('auth');
 Route::post('/admin/users/{user}/lift-sanction', [AdminController::class, 'liftSanction'])->name('admin.liftSanction')->middleware('auth');
+Route::delete('/admin/users/{user}', [AdminController::class, 'deleteUser'])->name('admin.users.delete');
 Route::post('/admin/extensions/{extension}/approve', [AdminController::class, 'approveExtension'])->name('admin.approveExtension')->middleware('auth');
 Route::post('/admin/extensions/{extension}/reject', [AdminController::class, 'rejectExtension'])->name('admin.rejectExtension')->middleware('auth');
 Route::get('/admin/books', [AdminBookController::class, 'index'])->name('admin.books.index')->middleware('auth');
@@ -124,6 +135,7 @@ Route::post('/admin/users/{user}/reject', [UserVerificationController::class, 'r
 Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show')->middleware('auth');
 Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update')->middleware('auth');
 
+Route::get('/api/books/by-isbn/{isbn}', [BookController::class, 'getByIsbn']);
 Route::fallback(function () {
     return response()->view('errors.404', [], 404);
 });

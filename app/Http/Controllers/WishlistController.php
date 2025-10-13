@@ -70,7 +70,7 @@ class WishlistController extends Controller
         return redirect()->back()->with('success', 'Buku ditambahkan ke wishlist.');
     }
 
-    public function destroy(Wishlist $wishlist)
+    public function destroy(Request $request, Wishlist $wishlist)
     {
         if ($wishlist->user_id !== Auth::user()->id) {
             if ($request->wantsJson()) {
@@ -81,16 +81,16 @@ class WishlistController extends Controller
             }
             return redirect()->back()->with('error', 'Aksi tidak diizinkan.');
         }
-
+    
         $wishlist->delete();
-
+    
         if ($request->wantsJson()) {
             return response()->json([
                 'status' => 'success',
                 'message' => 'Buku dihapus dari wishlist'
             ]);
         }
-
+    
         return redirect()->back()->with('success', 'Buku dihapus dari wishlist.');
     }
 

@@ -9,7 +9,7 @@ class Cart extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'book_id'];
+    protected $fillable = ['user_id', 'book_id', 'quantity'];
 
     public function user()
     {

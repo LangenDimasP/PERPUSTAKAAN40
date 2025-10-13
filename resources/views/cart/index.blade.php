@@ -2,6 +2,8 @@
 
 @section('content')
 <div class="max-w-7xl mx-auto py-8">
+        {{-- Breadcrumb dinamis --}}
+    <nav id="breadcrumb" class="mb-6"></nav>
     <h1 class="text-3xl font-bold text-gray-900 mb-6">Keranjang Buku</h1>
 
     @if(session('success'))
@@ -43,22 +45,26 @@
                         @foreach($cartItems as $item)
                             <tr class="hover:bg-gray-50">
                                 <td class="py-4 px-6 whitespace-nowrap">
-                                    <div class="flex items-center">
-                                        <div class="h-16 w-12 flex-shrink-0 overflow-hidden rounded mr-4">
-                                            @if($item->book->cover_image)
-                                                <img src="{{ asset('storage/' . $item->book->cover_image) }}" alt="{{ $item->book->title }}" class="h-full w-full object-cover">
-                                            @else
-                                                <div class="h-full w-full bg-gray-200 flex items-center justify-center">
-                                                    <svg class="h-8 w-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
-                                                    </svg>
-                                                </div>
-                                            @endif
-                                        </div>
+                                    <div class="flex items-center space-x-4">
+                                        <img src="{{ asset('storage/' . $item->book->cover_image) }}" 
+                                             alt="{{ $item->book->title }}" class="w-16 h-20 object-cover rounded">
                                         <div>
-                                            <a href="{{ route('books.show', $item->book) }}" class="text-gray-900 font-medium hover:text-orange-500 transition-colors">
-                                                {{ $item->book->title }}
-                                            </a>
+                                            <h3 class="font-semibold">{{ $item->book->title }}</h3>
+                                            <p class="text-sm text-gray-600">{{ $item->book->author }}</p>
+                                            @if(Auth::user()->role === 'teacher')
+    <div class="flex items-center mt-2">
+        <label class="text-sm mr-2">Qty:</label>
+        <input type="number" value="{{ $item->quantity }}" 
+               min="1" max="{{ $item->book->available_copies }}" 
+               class="quantity-input w-16 px-2 py-1 border rounded" 
+               data-cart-id="{{ $item->id }}">
+        <button class="update-quantity-btn bg-blue-500 text-white px-3 py-1 rounded text-sm ml-2" 
+                data-cart-id="{{ $item->id }}">Update</button>
+        <span class="text-red-500 text-sm ml-3 error-message" style="display:none"></span>
+    </div>
+                                            @else
+                                                <p class="text-sm text-gray-500 mt-1">Jumlah: {{ $item->quantity }}</p>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>
@@ -66,13 +72,13 @@
                                     {{ $item->book->author }}
                                 </td>
                                 <td class="py-4 px-6 whitespace-nowrap">
-                                    @if($item->book->available_copies > 0)
+                                    @if($item->book->available_copies >= $item->quantity)
                                         <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
                                             Tersedia
                                         </span>
                                     @else
                                         <span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">
-                                            Tidak Tersedia
+                                            Stok Tidak Cukup
                                         </span>
                                     @endif
                                 </td>
@@ -97,7 +103,10 @@
                 <div class="flex justify-between items-center">
                     <div>
                         <p class="text-gray-700">
-                            Total Buku: <span class="font-semibold">{{ $cartItems->count() }}</span>
+                            Total Buku: <span class="font-semibold">{{ $cartItems->sum('quantity') }}</span>
+                        </p>
+                        <p class="text-gray-700">
+                            Jumlah Item: <span class="font-semibold">{{ $cartItems->count() }}</span>
                         </p>
                         @if(Auth::user()->role === 'student')
                             <p class="text-xs text-gray-500 mt-1">Maksimal 2 buku untuk siswa</p>
@@ -117,4 +126,119 @@
         </div>
     @endif
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Update quantity functionality (hanya untuk teacher)
+    @if(Auth::user()->role === 'teacher')
+        document.querySelectorAll('.update-quantity-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const cartId = this.dataset.cartId;
+                const quantityInput = document.querySelector(`.quantity-input[data-cart-id="${cartId}"]`);
+                const quantity = parseInt(quantityInput.value, 10);
+                const max = parseInt(quantityInput.getAttribute('max'), 10);
+                const errorSpan = btn.parentElement.querySelector('.error-message');
+
+                // Reset pesan error
+                errorSpan.style.display = 'none';
+                errorSpan.textContent = '';
+
+                if (quantity > max) {
+                    errorSpan.textContent = 'Jumlah melebihi stok tersedia';
+                    errorSpan.style.display = 'inline';
+                    quantityInput.value = max;
+                    setTimeout(() => {
+                        errorSpan.style.display = 'none';
+                    }, 3000);
+                    return;
+                }
+                
+                fetch(`/cart/${cartId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                    },
+                    body: JSON.stringify({ quantity: quantity })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // showToast('Quantity berhasil diperbarui', 'success');
+                        location.reload(); // Reload untuk update total
+                    } else {
+                        errorSpan.textContent = 'Gagal memperbarui quantity';
+                        errorSpan.style.display = 'inline';
+                        setTimeout(() => {
+                            errorSpan.style.display = 'none';
+                        }, 3000);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    errorSpan.textContent = 'Terjadi kesalahan';
+                    errorSpan.style.display = 'inline';
+                    setTimeout(() => {
+                        errorSpan.style.display = 'none';
+                    }, 3000);
+                });
+            });
+        });
+    @endif
+
+const breadcrumbDiv = document.getElementById('breadcrumb');
+    const ref = document.referrer;
+    let breadcrumbHtml = `
+        <ol class="flex items-center space-x-2 text-sm text-gray-500">
+            <li>
+                <a href='{{ route('home') }}' class="hover:text-orange-600">Beranda</a>
+            </li>
+    `;
+
+    if (ref) {
+        // Mapping referrer ke label dan url
+        let label = '';
+        let url = '';
+
+        // Contoh mapping, tambahkan sesuai kebutuhan
+        if (ref.includes('/books')) {
+            label = 'Katalog Buku';
+            url = '{{ route('books.index') }}';
+        } else if (ref.includes('/books/') && !ref.endsWith('/books')) {
+            label = 'Detail Buku';
+            url = ref;
+        } else if (ref.includes('/cart')) {
+            label = 'Keranjang Buku';
+            url = '{{ route('cart.index') }}';
+        } else {
+            label = 'Halaman Sebelumnya';
+            url = ref;
+        }
+
+        if (label && url) {
+            breadcrumbHtml += `
+                <li>
+                    <span class="mx-2">/</span>
+                    <a href="${url}" class="hover:text-orange-600">${label}</a>
+                </li>
+            `;
+        }
+    }
+
+    breadcrumbHtml += `
+        <li>
+            <span class="mx-2">/</span>
+            <span class="text-orange-600 font-semibold">Keranjang Buku</span>
+        </li>
+        </ol>
+    `;
+    breadcrumbDiv.innerHTML = breadcrumbHtml;
+});
+
+// Fungsi toast notification (pastikan Anda punya fungsi ini di layout)
+function showToast(message, type = 'info') {
+    // Implementasi toast sesuai dengan sistem notifikasi Anda
+    alert(message); // Placeholder - ganti dengan toast library yang Anda gunakan
+}
+</script>
 @endsection

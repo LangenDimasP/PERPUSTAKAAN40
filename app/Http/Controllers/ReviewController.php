@@ -84,15 +84,47 @@ class ReviewController extends Controller
 
     public function destroy(Review $review)
     {
+        // Tambah log awal untuk debug
+        Log::info('Destroy review method called', [
+            'user_id' => Auth::id(),
+            'review_id' => $review->id ?? 'null',
+            'request_method' => request()->method(),
+            'request_data' => request()->all(),
+            'headers' => request()->headers->all(),
+        ]);
+    
         try {
-            // Check if user owns the review
-            if ($review->user_id !== Auth::id()) {
+            // Check if review exists
+            if (!$review) {
+                Log::error('Review not found for deletion', ['review_id' => request()->route('review')]);
+                return redirect()->back()->with('error', 'Ulasan tidak ditemukan.');
+            }
+    
+            // Check if user owns the review (ubah !== ke != untuk loose comparison)
+            if ($review->user_id != Auth::id()) {
+                Log::warning('Unauthorized review deletion attempt', [
+                    'user_id' => Auth::id(),
+                    'review_user_id' => $review->user_id,
+                    'review_id' => $review->id,
+                ]);
                 return redirect()->back()->with('error', 'Akses tidak diizinkan.');
             }
-
-            $bookTitle = $review->book->title;
+    
+            $bookTitle = $review->book->title ?? 'Unknown Book';
+    
+            // Log sebelum delete
+            Log::info('About to delete review', [
+                'review_id' => $review->id,
+                'book_title' => $bookTitle,
+            ]);
+    
             $review->delete();
-
+    
+            // Log setelah delete
+            Log::info('Review deleted successfully', [
+                'review_id' => $review->id,
+            ]);
+    
             // Create notification
             Notification::create([
                 'user_id' => Auth::id(),
@@ -100,19 +132,16 @@ class ReviewController extends Controller
                 'message' => "Ulasan untuk buku '{$bookTitle}' telah dihapus.",
                 'is_read' => false,
             ]);
-
-            // Log the action
-            Log::info('Review deleted', [
-                'user_id' => Auth::id(),
-                'review_id' => $review->id,
-            ]);
-
+    
             return redirect()->back()->with('success', 'Ulasan berhasil dihapus.');
         } catch (\Exception $e) {
-            Log::error('Failed to delete review', [
+            Log::error('Failed to delete review - Exception caught', [
                 'user_id' => Auth::id(),
-                'review_id' => $review->id,
-                'error' => $e->getMessage(),
+                'review_id' => $review->id ?? 'null',
+                'error_message' => $e->getMessage(),
+                'error_file' => $e->getFile(),
+                'error_line' => $e->getLine(),
+                'stack_trace' => $e->getTraceAsString(),
             ]);
             return redirect()->back()->with('error', 'Gagal menghapus ulasan. Coba lagi.');
         }

@@ -8,6 +8,19 @@
             <li class="inline-flex items-center">
                 <a href="{{ route('user.dashboard') }}" class="text-gray-600 hover:text-[#F97A00]">Beranda</a>
             </li>
+            @php
+                $referer = request()->headers->get('referer');
+                // Cek agar tidak looping ke wishlist sendiri
+                $isFromWishlist = $referer && Str::contains($referer, route('wishlists.index'));
+            @endphp
+            @if($referer && !$isFromWishlist)
+                <li>
+                    <div class="flex items-center">
+                        <span class="text-gray-400 mx-2">/</span>
+                        <a href="{{ $referer }}" class="text-gray-600 hover:text-[#F97A00]">Sebelumnya</a>
+                    </div>
+                </li>
+            @endif
             <li>
                 <div class="flex items-center">
                     <span class="text-gray-400 mx-2">/</span>
@@ -18,9 +31,28 @@
     </nav>
 
     @if($wishlists->count() > 0)
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+        <!-- Skeleton Loading Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6 hidden" id="wishlistSkeleton">
+            @for ($i = 0; $i < 10; $i++)
+                <div class="skeleton bg-white rounded-xl shadow-lg overflow-hidden">
+                    <div class="relative aspect-[2/3] overflow-hidden bg-gray-200 animate-pulse"></div>
+                    <div class="p-4 space-y-2">
+                        <div class="h-5 bg-gray-200 rounded w-3/4 animate-pulse"></div>
+                        <div class="h-4 bg-gray-200 rounded w-1/2 animate-pulse"></div>
+                        <div class="flex items-center space-x-1">
+                            <div class="h-4 bg-gray-200 rounded w-16 animate-pulse"></div>
+                            <div class="h-4 bg-gray-200 rounded w-8 animate-pulse"></div>
+                        </div>
+                        <div class="h-10 bg-gray-200 rounded-lg animate-pulse"></div>
+                    </div>
+                </div>
+            @endfor
+        </div>
+
+        <!-- Wishlist Grid -->
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6" id="wishlistGrid">
             @foreach($wishlists as $wishlist)
-                <div class="bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden group">
+                <div class="bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden group animate-fadeInUp">
                     <!-- Book Cover -->
                     <div class="relative aspect-[2/3] overflow-hidden bg-orange-50">
                         @if($wishlist->book->cover_image)
@@ -109,6 +141,49 @@
 </div>
 
 @push('scripts')
+<style>
+/* Skeleton loading styles */
+.skeleton {
+    opacity: 0.7;
+}
+
+.skeleton .animate-pulse {
+    animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+/* Smooth animations */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-fadeInUp {
+    animation: fadeInUp 0.6s ease-out;
+}
+
+/* Staggered animation for grid items */
+.grid > div:nth-child(1) { animation-delay: 0.1s; }
+.grid > div:nth-child(2) { animation-delay: 0.2s; }
+.grid > div:nth-child(3) { animation-delay: 0.3s; }
+.grid > div:nth-child(4) { animation-delay: 0.4s; }
+.grid > div:nth-child(5) { animation-delay: 0.5s; }
+</style>
+
 <script>
 function toggleWishlist(bookId) {
     fetch(`/wishlists/${bookId}`, {
@@ -134,7 +209,31 @@ function toggleWishlist(bookId) {
         }
     });
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+    const wishlistSkeleton = document.getElementById('wishlistSkeleton');
+    const wishlistGrid = document.getElementById('wishlistGrid');
+
+    function showSkeletonLoading() {
+        wishlistSkeleton.classList.remove('hidden');
+        if (wishlistGrid) wishlistGrid.classList.add('hidden');
+    }
+
+    function hideSkeletonLoading() {
+        wishlistSkeleton.classList.add('hidden');
+        if (wishlistGrid) wishlistGrid.classList.remove('hidden');
+    }
+
+    // Show skeleton loading initially if there are wishlists
+    @if($wishlists->count() > 0)
+        showSkeletonLoading();
+
+        // Simulate data loading (remove in production)
+        setTimeout(() => {
+            hideSkeletonLoading();
+        }, 1000); // Adjust delay as needed
+    @endif
+});
 </script>
 @endpush
-
 @endsection

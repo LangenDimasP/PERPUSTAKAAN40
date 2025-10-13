@@ -6,46 +6,74 @@ use Illuminate\Http\Request;
 use App\Models\Borrowing;
 use App\Models\Extension;
 use App\Models\Queue;
+use App\Models\Book;
+use App\Models\GuestBorrowing;
 
 class LibrarianController extends Controller
 {
-    public function dashboard()
+    public function dashboard(Request $request)
     {
+        // Ambil parameter pencarian (opsional)
+        $borrowingId = $request->input('borrowing_id');
+        $returnId = $request->input('return_id');
+        $extensionId = $request->input('extension_id');
+    
+        // Statistik
         $pendingBorrowings = Borrowing::where('status', 'booked')->count();
         $pendingReturns = Borrowing::where('status', 'borrowed')->count();
         $pendingExtensions = Extension::where('status', 'pending')->count();
         $overdueBooks = Borrowing::where('status', 'overdue')->count();
-
-        // Data untuk sections - tambahkan ini
-        $borrowings = Borrowing::with(['user', 'book'])
+    
+        // Konfirmasi Peminjaman
+        $borrowingsQuery = Borrowing::with(['user', 'book'])
             ->where('status', 'booked')
-            ->orderBy('created_at', 'desc')
-            ->get();
-
-        $returns = Borrowing::with(['user', 'book'])
+            ->orderBy('created_at', 'desc');
+        if ($borrowingId) {
+            $borrowingsQuery->where('id', $borrowingId);
+        }
+        $borrowings = $borrowingsQuery->get();
+    
+        // Pengembalian
+        $returnsQuery = Borrowing::with(['user', 'book'])
             ->where('status', 'borrowed')
-            ->orderBy('borrowed_at', 'desc')
-            ->get();
-
-        $extensions = Extension::with(['borrowing.user', 'borrowing.book'])
+            ->orderBy('borrowed_at', 'desc');
+        if ($returnId) {
+            $returnsQuery->where('id', $returnId);
+        }
+        $returns = $returnsQuery->get();
+    
+        // Perpanjangan
+        $extensionsQuery = Extension::with(['borrowing.user', 'borrowing.book'])
             ->where('status', 'pending')
-            ->orderBy('created_at', 'desc')
-            ->get();
-
+            ->orderBy('created_at', 'desc');
+        if ($extensionId) {
+            $extensionsQuery->where('id', $extensionId);
+        }
+        $extensions = $extensionsQuery->get();
+    
+        // Keterlambatan
         $overdueBorrowings = Borrowing::with(['user', 'book'])
             ->where('status', 'overdue')
             ->orderBy('due_date', 'asc')
             ->get();
-
+    
+        // Guest Borrowings
+        $guestBorrowings = GuestBorrowing::where('status', 'borrowed')->paginate(10);
+        $guestBorrowings->getCollection()->transform(function ($borrowing) {
+            $borrowing->books = Book::whereIn('id', $borrowing->book_ids ?: [])->get();
+            return $borrowing;
+        });
+    
         return view('librarian.dashboard', compact(
             'pendingBorrowings',
-            'pendingReturns', 
+            'pendingReturns',
             'pendingExtensions',
             'overdueBooks',
             'borrowings',
             'returns',
             'extensions',
-            'overdueBorrowings'
+            'overdueBorrowings',
+            'guestBorrowings'
         ));
     }
 
@@ -154,4 +182,97 @@ class LibrarianController extends Controller
 
         return redirect()->back()->with('success', 'Sanksi berhasil diberikan');
     }
+    public function guestBorrowings(Request $request)
+    {
+        $search = $request->get('search');
+        $query = GuestBorrowing::query();
+    
+        if ($search) {
+            $query->where('phone', 'like', '%' . $search . '%');
+        }
+    
+        $guestBorrowings = $query->paginate(10);
+    
+        return view('librarian.guest-borrowings', compact('guestBorrowings'));
+    }
+
+public function createGuestBorrowing()
+{
+    return view('librarian.create-guest-borrowing');
+}
+public function printGuestBorrowing($id)
+{
+    $borrowing = \App\Models\GuestBorrowing::findOrFail($id);
+    $books = \App\Models\Book::whereIn('id', $borrowing->book_ids ?: [])->get();
+    return view('librarian.print-guest-borrowing', compact('borrowing', 'books'));
+}
+
+public function storeGuestBorrowing(Request $request)
+{
+    $request->validate([
+        'name' => 'required|string|max:255',
+        'phone' => 'required|string|max:20',
+        'book_ids' => 'required|string', // Ubah ke string karena dikirim sebagai comma-separated
+    ]);
+
+    // Parse book_ids dari string comma-separated menjadi array
+    $bookIds = array_map('intval', explode(',', $request->book_ids));
+
+    // Validasi manual untuk array book_ids
+    if (count($bookIds) < 1 || count($bookIds) > 2) {
+        return back()->withErrors(['book_ids' => 'Pilih 1 atau 2 buku']);
+    }
+
+    // Validasi setiap ID buku ada di database
+    foreach ($bookIds as $bookId) {
+        if (!Book::where('id', $bookId)->exists()) {
+            return back()->withErrors(['book_ids' => 'Buku tidak valid']);
+        }
+    }
+
+    // Check if books are available
+    foreach ($bookIds as $bookId) {
+        $book = Book::find($bookId);
+        if ($book->available_copies < 1) {
+            return back()->withErrors(['book_ids' => 'Buku ' . $book->title . ' tidak tersedia']);
+        }
+    }
+
+    $borrowing = GuestBorrowing::create([
+        'name' => $request->name,
+        'phone' => $request->phone,
+        'book_ids' => $bookIds, // Simpan sebagai array
+        'borrowed_at' => now(),
+        'due_date' => now()->addDays(7),
+        'status' => 'borrowed'
+    ]);
+
+    // Decrease available copies
+    foreach ($bookIds as $bookId) {
+        Book::find($bookId)->decrement('available_copies');
+    }
+
+    return redirect()->route('librarian.guest-borrowings.index')->with('success', 'Peminjaman tamu berhasil dibuat');
+}
+
+public function returnGuestBorrowing($id)
+{
+    $borrowing = GuestBorrowing::findOrFail($id);
+    
+    if ($borrowing->status === 'returned') {
+        return back()->with('info', 'Buku sudah dikembalikan');
+    }
+
+    $borrowing->update([
+        'status' => 'returned',
+        'returned_at' => now()
+    ]);
+
+    // Increase available copies
+    foreach ($borrowing->book_ids as $bookId) {
+        Book::find($bookId)->increment('available_copies');
+    }
+
+    return back()->with('success', 'Pengembalian tamu berhasil');
+}
 }
